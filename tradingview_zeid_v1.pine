@@ -1,0 +1,41 @@
+//@version=6
+indicator("Zeid AI Scanner V1", overlay=false)
+
+// Configurable research indicators
+mfiLen = input.int(14, "MFI Length", minval=2)
+cmfLen = input.int(20, "CMF Length", minval=2)
+fastLen = input.int(3, "CHO Fast EMA", minval=1)
+slowLen = input.int(10, "CHO Slow EMA", minval=2)
+volLen = input.int(20, "Volume Average Length", minval=2)
+volMultiple = input.float(1.5, "Relative Volume Threshold", minval=0.1)
+
+mfiValue = ta.mfi(hlc3, mfiLen)
+mfMultiplier = high != low ? ((close - low) - (high - close)) / (high - low) : 0.0
+mfVolume = mfMultiplier * volume
+cmfValue = ta.sum(mfVolume, cmfLen) / math.max(ta.sum(volume, cmfLen), 1)
+adl = ta.cum(mfVolume)
+cho = ta.ema(adl, fastLen) - ta.ema(adl, slowLen)
+volAvg = ta.sma(volume, volLen)
+relVol = volAvg > 0 ? volume / volAvg : na
+
+priceOk = close >= 0.01 and close <= 20.00
+positiveFlow = mfiValue > 50 and cmfValue > 0 and cho > cho[1]
+volumeActive = relVol > volMultiple
+momentumWatch = priceOk and positiveFlow and volumeActive and close > close[1]
+
+plot(mfiValue, "MFI", color=color.aqua)
+plot(cmfValue * 100, "CMF x100", color=color.lime)
+plot(cho, "CHO", color=color.orange)
+hline(50, "MFI 50", color=color.gray)
+hline(0, "Zero", color=color.gray)
+
+plotshape(momentumWatch, title="Momentum Watch", style=shape.labelup,
+     text="ZEID WATCH", color=color.new(color.green, 0), textcolor=color.white,
+     location=location.bottom, size=size.tiny)
+
+alertcondition(momentumWatch, title="Zeid Momentum Watch",
+     message="Zeid AI V1: Momentum watch on {{ticker}} at {{close}}. Validate spread, liquidity, and news before acting.")
+
+alertcondition(priceOk and cmfValue < 0 and cho < cho[1],
+     title="Zeid Flow Weakening",
+     message="Zeid AI V1: Flow weakening on {{ticker}} at {{close}}.")
